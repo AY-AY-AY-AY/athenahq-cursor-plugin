@@ -1,0 +1,36 @@
+name: Pull request checks
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    name: Validate plugin configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate manifest and MCP configuration
+        shell: python
+        run: |
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path(".cursor-plugin/plugin.json").read_text())
+          for field in ("name", "version", "mcpServers"):
+              if not isinstance(manifest.get(field), str) or not manifest[field].strip():
+                  raise ValueError(f"Missing plugin manifest field: {field}")
+
+          config = json.loads(Path(manifest["mcpServers"]).read_text())
+          servers = config.get("mcpServers")
+          if not isinstance(servers, dict) or not servers:
+              raise ValueError("The MCP configuration must declare a server")
+          for name, server in servers.items():
+              if not isinstance(server, dict) or not (server.get("url") or server.get("command")):
+                  raise ValueError(f"Missing connection details for {name}")
